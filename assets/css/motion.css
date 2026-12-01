@@ -1,0 +1,57 @@
+/* Bijeh Games — motion layer (home + Solitaire). Everything here only applies when
+   motion.js has added .m-on to <html>, so the page is complete without it. */
+
+/* ---------- scroll reveal ---------- */
+.m-on .m-reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.m-on .m-reveal.m-in { opacity: 1; transform: none; }
+
+/* ---------- studio hero: hand of cards ---------- */
+.m-on .m-hand { cursor: pointer; }
+.m-on .m-hand > .m-card {
+  transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--r));
+  transition: transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease;
+  will-change: transform;
+}
+.m-on .m-hand.m-dealing > .m-card { transform: translate(0px, 70px) rotate(0deg); opacity: 0; }
+.m-on .m-hand > .m-card { opacity: 1; }
+.m-on .m-hand.m-fan > .m-card { transform: translate(calc(var(--tx, 0px) + var(--fx)), var(--ty, 0px)) rotate(calc(var(--r) * 1.6)); }
+.m-on .m-hand.m-fan > .m-card.m-lift { transform: translate(calc(var(--tx, 0px) + var(--fx)), -22px) rotate(calc(var(--r) * 1.2)); }
+
+/* floating seed sparks */
+@keyframes m-drift { 0%,100% { transform: translate(0,0); opacity: .9; } 50% { transform: translate(6px,-14px); opacity: .55; } }
+.m-on .m-spark { animation: m-drift 5s ease-in-out infinite; }
+.m-on .m-spark:nth-of-type(2n) { animation-duration: 6.5s; animation-delay: -2s; }
+
+/* element rings */
+.m-on .m-ring-card { transition: transform .3s ease, border-color .3s ease; }
+.m-on .m-ring-card:hover { transform: translateY(-4px); border-color: #5A4B6E !important; }
+@keyframes m-pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+.m-on .m-ring-card:hover > div:first-child { animation: m-pulse 1.4s ease-in-out infinite; }
+
+/* ---------- Solitaire: boss cards that flip ---------- */
+.m-on .m-flipwrap { perspective: 1200px; cursor: pointer; }
+.m-on .m-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.3,.7,.2,1); }
+.m-on .m-flipwrap.m-open .m-flip { transform: rotateY(180deg); }
+.m-on .m-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.m-on .m-face.m-back { transform: rotateY(180deg); }
+.m-on .m-face.m-front { display: flex; align-items: center; justify-content: center; background: #1D1838; }
+.m-on .m-face.m-front img { width: 62%; height: auto; object-fit: contain; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); transition: transform .3s ease; }
+.m-on .m-flipwrap:hover .m-face.m-front img { transform: translateY(-6px) rotate(-2deg); }
+.m-on .m-rule { opacity: 0; transform: translateY(-6px); transition: opacity .45s ease .35s, transform .45s ease .35s; }
+.m-on .m-flipwrap.m-open + figcaption .m-rule { opacity: 1; transform: none; }
+.m-on .m-flipwrap:focus-visible { outline: 3px solid #FFD77A; outline-offset: 4px; }
+.m-hint { margin: 0; font-size: .9375rem; color: #F0C24F; }
+
+/* charm cards tilt */
+.m-on .m-tilt { transition: transform .25s ease, filter .25s ease; transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px)); will-change: transform; }
+.m-on .m-tilt:hover { --lift: -8px; filter: drop-shadow(0 18px 28px rgba(0,0,0,.45)); }
+
+/* lantern motes */
+.m-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-on .m-reveal { opacity: 1; transform: none; transition: none; }
+  .m-on .m-spark, .m-on .m-ring-card:hover > div:first-child { animation: none; }
+  .m-on .m-flip, .m-on .m-hand > .m-card, .m-on .m-tilt { transition: none; }
+  .m-motes { display: none; }
+}
