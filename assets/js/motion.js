@@ -1,36 +1,66 @@
-/* Bijeh Games — motion layer for the studio home and the Solitaire page.
+/* Bijeh Games — motion layer v2 for the studio home and the Solitaire page.
    Progressive: if this file fails to load, the pages still show everything. */
 (function () {
   var root = document.documentElement;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touch = window.matchMedia && window.matchMedia('(hover: none)').matches;
   var id = (root.lang || 'en').indexOf('id') === 0;
   root.classList.add('m-on');
 
   function onReady(fn) {
     if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn);
   }
+  function each(list, fn) { Array.prototype.forEach.call(list || [], fn); }
 
   onReady(function () {
     var isSolitaire = !!document.getElementById('dealers');
+    if (isSolitaire) root.classList.add('m-gold');
+
+    /* ---------- logo intro: once per visit ---------- */
+    var seen = false;
+    try { seen = sessionStorage.getItem('bg_intro') === '1'; sessionStorage.setItem('bg_intro', '1'); } catch (e) {}
+    if (!reduce && !seen) {
+      var logo = document.querySelector('header .bg-logo');
+      if (logo) { logo.classList.add('m-intro'); setTimeout(function () { logo.classList.remove('m-intro'); }, 3600); }
+    }
+
+    /* ---------- snap points: page top + every section heading ---------- */
+    var head = document.querySelector('body > div > header') || document.querySelector('header');
+    if (head) head.classList.add('m-snap-top');
+    each(document.querySelectorAll('main h2, section h2'), function (h) {
+      if (!h.closest('header') && !h.closest('footer')) h.classList.add('m-snap');
+    });
+
+    /* ---------- hero text arrives on load ---------- */
+    var heroText = isSolitaire
+      ? document.querySelector('#top > div > div')
+      : document.querySelector('header + section > div > div');
+    if (heroText && !reduce) {
+      each(heroText.children, function (c, i) { c.classList.add('m-load'); c.style.animationDelay = (0.15 + i * 0.12) + 's'; });
+    }
 
     /* ---------- scroll reveal ---------- */
     var targets = [];
-    function addReveal(list) { for (var i = 0; i < list.length; i++) { list[i].classList.add('m-reveal'); targets.push(list[i]); } }
+    function addReveal(list) { each(list, function (el) { el.classList.add('m-reveal'); targets.push(el); }); }
+    function addLift(list) { each(list, function (el) { el.classList.add('m-lift-card'); }); }
 
     if (isSolitaire) {
       addReveal(document.querySelectorAll('#run li'));
+      addLift(document.querySelectorAll('#run li'));
       addReveal(document.querySelectorAll('#dealers figure'));
       var dealerFigs = [];
-      document.querySelectorAll('figure img[src*="dealer-"]').forEach(function (im) {
+      each(document.querySelectorAll('figure img[src*="dealer-"]'), function (im) {
         var f = im.closest('figure'); if (f && !f.closest('#dealers')) dealerFigs.push(f);
       });
-      addReveal(dealerFigs);
+      addReveal(dealerFigs); addLift(dealerFigs);
+      var heroArch = document.querySelector('#top img[src*="dealer-cardsharp"]');
+      if (heroArch && heroArch.parentElement) heroArch.parentElement.classList.add('m-lantern');
     } else {
       var stats = document.querySelector('section > div[style*="gap: 1px"]');
       if (stats) addReveal(stats.children);
       addReveal(document.querySelectorAll('#games ol > li'));
       var sol = document.querySelector('#solitaire > div > div[style*="border: 2px solid #C9A66B"]');
-      if (sol) addReveal([sol]);
+      if (sol) { addReveal([sol]); var solImg = sol.querySelector('img'); if (solImg && solImg.parentElement) solImg.parentElement.classList.add('m-lantern'); }
     }
     if (reduce || !('IntersectionObserver' in window)) {
       targets.forEach(function (t) { t.classList.add('m-in'); });
@@ -38,12 +68,13 @@
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
           if (e.isIntersecting) {
-            var el = e.target, sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
-            el.style.transitionDelay = Math.min(sib, 5) * 90 + 'ms';
+            var el = e.target, i = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+            el.style.transitionDelay = Math.min(i, 5) * 90 + 'ms';
             el.classList.add('m-in'); io.unobserve(el);
+            setTimeout(function () { el.style.transitionDelay = ''; }, 1400);
           }
         });
-      }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+      }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
       targets.forEach(function (t) { io.observe(t); });
     }
 
@@ -54,64 +85,79 @@
       var hand = document.querySelector('div[role="img"]');
       if (hand) {
         var cards = [];
-        Array.prototype.forEach.call(hand.children, function (c) {
+        each(hand.children, function (c) {
           var m = /rotate\((-?[\d.]+)deg\)/.exec(c.getAttribute('style') || '');
           if (m && c.tagName === 'DIV') cards.push({ el: c, r: parseFloat(m[1]) });
         });
-        var spread = [-26, 0, 26];
+        var spread = window.innerWidth < 700 ? [-10, 0, 10] : [-26, 0, 26];
         cards.forEach(function (c, i) {
           c.el.classList.add('m-card');
           c.el.style.setProperty('--r', c.r + 'deg');
           c.el.style.setProperty('--fx', (spread[i] || 0) + 'px');
           c.el.style.transform = '';
-          c.el.style.transitionDelay = reduce ? '0ms' : (i * 120) + 'ms';
+          c.el.style.transitionDelay = reduce ? '0ms' : (i * 140) + 'ms';
         });
         hand.classList.add('m-hand');
+        hand.setAttribute('tabindex', '0');
+        function fan(on) {
+          hand.classList.toggle('m-fan', on);
+          if (!on) cards.forEach(function (c) { c.el.classList.remove('m-lift'); });
+        }
         if (!reduce) {
           hand.classList.add('m-dealing');
-          requestAnimationFrame(function () { requestAnimationFrame(function () { hand.classList.remove('m-dealing'); }); });
-          setTimeout(function () { cards.forEach(function (c) { c.el.style.transitionDelay = '0ms'; }); }, 900);
+          setTimeout(function () { hand.classList.remove('m-dealing'); }, 250);
+          setTimeout(function () { cards.forEach(function (c) { c.el.style.transitionDelay = '0ms'; }); }, 1100);
+          /* on phones there is no hover, so the hand fans itself once after the deal */
+          if (touch) setTimeout(function () { fan(true); }, 1500);
         }
-        function fan(on) { hand.classList.toggle('m-fan', on); if (!on) cards.forEach(function (c) { c.el.classList.remove('m-lift'); }); }
-        hand.addEventListener('mouseenter', function () { fan(true); });
-        hand.addEventListener('mouseleave', function () { fan(false); });
-        hand.addEventListener('click', function () { fan(!hand.classList.contains('m-fan')); });
-        cards.forEach(function (c) {
-          c.el.addEventListener('mouseenter', function () { cards.forEach(function (o) { o.el.classList.toggle('m-lift', o === c); }); });
+        var lastType = 'mouse';
+        hand.addEventListener('pointerdown', function (e) { lastType = e.pointerType; });
+        hand.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') fan(true); });
+        hand.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') fan(false); });
+        hand.addEventListener('click', function () {
+          if (lastType === 'mouse') return;
+          var lifted = cards.filter(function (c) { return c.el.classList.contains('m-lift'); })[0];
+          var next = cards[(cards.indexOf(lifted) + 1) % cards.length];
+          fan(true);
+          cards.forEach(function (o) { o.el.classList.toggle('m-lift', o === next); });
         });
-        /* gentle parallax on the hand */
+        hand.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fan(!hand.classList.contains('m-fan')); } });
+        cards.forEach(function (c) {
+          c.el.addEventListener('pointerenter', function (e) {
+            if (e.pointerType !== 'mouse') return;
+            cards.forEach(function (o) { o.el.classList.toggle('m-lift', o === c); });
+          });
+        });
         if (!reduce) {
           var ticking = false;
           window.addEventListener('scroll', function () {
             if (ticking) return; ticking = true;
             requestAnimationFrame(function () {
-              var y = Math.min(window.scrollY, 600);
-              hand.style.transform = 'translateY(' + (y * 0.12).toFixed(1) + 'px)';
+              hand.style.transform = 'translateY(' + (Math.min(window.scrollY, 600) * 0.12).toFixed(1) + 'px)';
               ticking = false;
             });
           }, { passive: true });
         }
       }
-      document.querySelectorAll('[aria-hidden="true"]').forEach(function (d) {
+      each(document.querySelectorAll('[aria-hidden="true"]'), function (d) {
         if ((d.getAttribute('style') || '').indexOf('155,227,106') > -1) d.classList.add('m-spark');
       });
-      document.querySelectorAll('#games div[style*="border-radius: 20px"]').forEach(function (c) {
+      each(document.querySelectorAll('#games div[style*="border-radius: 20px"]'), function (c) {
         if (c.querySelector('div[aria-hidden="true"][style*="border-radius: 50%"]')) c.classList.add('m-ring-card');
       });
+      addLift(document.querySelectorAll('#games ol > li'));
     }
 
     /* ---------- Solitaire ---------- */
     function solitaire() {
-      /* boss cards: face-down, tap to flip */
-      var backSrc = '/assets/img/card-back.webp';
-      var head = document.querySelector('#dealers h2');
-      if (head && head.parentElement) {
+      var h2 = document.querySelector('#dealers h2');
+      if (h2 && h2.parentElement) {
         var hint = document.createElement('p');
         hint.className = 'm-hint';
         hint.textContent = id ? 'Ketuk kartu untuk melihat bandar dan aturan mejanya.' : 'Tap a card to meet the dealer and their house rule.';
-        head.parentElement.parentElement.insertBefore(hint, head.parentElement.nextSibling);
+        h2.parentElement.parentElement.insertBefore(hint, h2.parentElement.nextSibling);
       }
-      document.querySelectorAll('#dealers figure').forEach(function (fig, i) {
+      each(document.querySelectorAll('#dealers figure'), function (fig) {
         var frame = fig.firstElementChild, img = frame && frame.querySelector('img');
         var cap = fig.querySelector('figcaption');
         if (!img || !cap) return;
@@ -119,7 +165,7 @@
         var name = (cap.querySelector('p') || {}).textContent || '';
         var flip = document.createElement('div'); flip.className = 'm-flip';
         var front = document.createElement('div'); front.className = 'm-face m-front';
-        var fimg = document.createElement('img'); fimg.src = backSrc; fimg.alt = ''; front.appendChild(fimg);
+        var fimg = document.createElement('img'); fimg.src = '/assets/img/card-back.webp'; fimg.alt = ''; front.appendChild(fimg);
         var back = document.createElement('div'); back.className = 'm-face m-back';
         img.parentNode.removeChild(img); back.appendChild(img);
         flip.appendChild(front); flip.appendChild(back);
@@ -139,24 +185,24 @@
         if (reduce) { frame.classList.add('m-open'); frame.setAttribute('aria-pressed', 'true'); }
       });
 
-      /* Charms and special cards tilt toward the pointer */
       var anchor = document.querySelector('img[src*="charm-twin"]');
-      if (anchor && !reduce) {
-        Array.prototype.forEach.call(anchor.parentElement.querySelectorAll('img'), function (im) {
+      if (anchor) {
+        each(anchor.parentElement.querySelectorAll('img'), function (im) {
           im.classList.add('m-tilt');
           im.addEventListener('pointermove', function (e) {
+            if (e.pointerType !== 'mouse') return;
             var r = im.getBoundingClientRect();
             var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
             im.style.setProperty('--ry', (x * 18).toFixed(1) + 'deg');
             im.style.setProperty('--rx', (-y * 14).toFixed(1) + 'deg');
           });
           im.addEventListener('pointerleave', function () { im.style.setProperty('--ry', '0deg'); im.style.setProperty('--rx', '0deg'); });
+          im.addEventListener('pointerdown', function () { im.classList.add('m-pop'); setTimeout(function () { im.classList.remove('m-pop'); }, 260); });
         });
       }
 
       if (reduce) return;
 
-      /* hero parallax */
       var heroImg = document.querySelector('#top > img');
       if (heroImg) {
         heroImg.style.transformOrigin = 'center bottom';
@@ -164,29 +210,28 @@
         window.addEventListener('scroll', function () {
           if (tick) return; tick = true;
           requestAnimationFrame(function () {
-            var y = Math.min(window.scrollY, 700);
-            heroImg.style.transform = 'translateY(' + (y * 0.3).toFixed(1) + 'px) scale(1.06)';
+            heroImg.style.transform = 'translateY(' + (Math.min(window.scrollY, 700) * 0.3).toFixed(1) + 'px) scale(1.06)';
             tick = false;
           });
         }, { passive: true });
       }
 
-      /* lantern motes: sparse warm embers drifting up in the hero and the last section */
-      ['top', 'get'].forEach(function (sid) {
+      ['top', 'dealers', 'get'].forEach(function (sid) {
         var sec = document.getElementById(sid);
         if (!sec) return;
         var cv = document.createElement('canvas');
         cv.className = 'm-motes'; cv.setAttribute('aria-hidden', 'true');
         var bg = sec.querySelector(':scope > img');
         if (bg && bg.nextSibling) sec.insertBefore(cv, bg.nextSibling); else sec.insertBefore(cv, sec.firstChild);
-        var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), w, h, motes = [], running = false;
+        var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), w = 0, h = 0, motes = [], running = false;
+        var count = window.innerWidth < 700 ? 10 : 18;
         function size() { w = sec.clientWidth; h = sec.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
         function spawn(m, fresh) {
           m.x = Math.random() * w; m.y = fresh ? Math.random() * h : h + 10;
-          m.r = 1 + Math.random() * 2.2; m.vy = 0.15 + Math.random() * 0.35; m.vx = (Math.random() - 0.5) * 0.15;
-          m.a = 0.25 + Math.random() * 0.5; m.t = Math.random() * 6.28;
+          m.r = 1 + Math.random() * 2.2; m.vy = 0.2 + Math.random() * 0.4; m.vx = (Math.random() - 0.5) * 0.15;
+          m.a = 0.3 + Math.random() * 0.5; m.t = Math.random() * 6.28;
         }
-        size(); for (var i = 0; i < 16; i++) { var m = {}; spawn(m, true); motes.push(m); }
+        size(); for (var i = 0; i < count; i++) { var m = {}; spawn(m, true); motes.push(m); }
         window.addEventListener('resize', size);
         function frame() {
           if (!running) return;
@@ -203,7 +248,7 @@
         }
         if ('IntersectionObserver' in window) {
           new IntersectionObserver(function (es) {
-            es.forEach(function (e) { var was = running; running = e.isIntersecting; if (running && !was) requestAnimationFrame(frame); });
+            es.forEach(function (e) { var was = running; running = e.isIntersecting; if (running && !was) { size(); requestAnimationFrame(frame); } });
           }).observe(sec);
         } else { running = true; requestAnimationFrame(frame); }
       });

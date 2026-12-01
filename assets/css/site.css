@@ -1,0 +1,7 @@
+/* Site-wide layout fixes (all pages) */
+html, body { overflow-x: clip; }
+@media (max-width: 640px) {
+  /* phone header: logo on the left, language switch + main button on the right; section links live in the page */
+  header nav > a:not([style*="border-radius"]) { display: none; }
+  header { row-gap: 12px !important; }
+}
