@@ -24,10 +24,10 @@
       if (logo) { logo.classList.add('m-intro'); setTimeout(function () { logo.classList.remove('m-intro'); }, 3600); }
     }
 
-    /* ---------- section snap ----------
-       Done in script, not CSS scroll-snap: CSS snap can trap a mouse wheel between far-apart
-       sections. When scrolling stops close to a section edge (in the direction you were going),
-       the page glides the rest of the way. Stopping mid-section leaves you where you are. */
+    /* ---------- section settle ----------
+       A soft magnet, not a hard snap. Only when you stop scrolling just short of (or just past)
+       a section's start, in the direction you were going, the page eases the last bit of the way.
+       Any touch, wheel or key during the glide hands control straight back to you. */
     var secs = Array.prototype.filter.call(document.querySelectorAll('section'), function (s) {
       return !s.parentElement.closest('section');
     });
@@ -39,34 +39,50 @@
       return pts;
     }
     if (!reduce) {
-      var lastY = window.scrollY, dir = 0, idle = null, auto = false, hold = 0, down = false;
+      var lastY = window.scrollY, dir = 0, idle = null, gliding = 0, hold = 0, fingers = false;
+      function stopGlide() { if (gliding) { cancelAnimationFrame(gliding); gliding = 0; } }
+      function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }  /* soft start, soft landing */
+      function glide(to) {
+        var from = window.scrollY, dist = to - from, start = null;
+        var dur = Math.max(520, Math.min(950, 420 + Math.abs(dist) * 1.1));
+        function step(now) {
+          if (start === null) start = now;
+          var t = Math.min(1, (now - start) / dur);
+          window.scrollTo(0, from + dist * ease(t));
+          if (t < 1) gliding = requestAnimationFrame(step); else { gliding = 0; lastY = window.scrollY; }
+        }
+        gliding = requestAnimationFrame(step);
+      }
       function settle() {
-        if (auto || down || Date.now() < hold) return;
+        if (gliding || fingers || Date.now() < hold || !dir) return;
         var y = window.scrollY, vh = window.innerHeight, best = null;
         snapPoints().forEach(function (p) {
           var d = p - y;
-          var ok = dir >= 0 ? (d >= -0.2 * vh && d <= 0.3 * vh) : (d >= -0.3 * vh && d <= 0.2 * vh);
-          if (ok && Math.abs(d) > 2 && (best === null || Math.abs(d) < Math.abs(best - y))) best = p;
+          /* ahead of you: up to a fifth of the screen; behind you: a small overshoot */
+          var ok = dir > 0 ? (d >= -0.1 * vh && d <= 0.2 * vh) : (d >= -0.2 * vh && d <= 0.1 * vh);
+          if (ok && Math.abs(d) > 3 && (best === null || Math.abs(d) < Math.abs(best - y))) best = p;
         });
-        if (best === null) return;
-        auto = true;
-        window.scrollTo({ top: best, behavior: 'smooth' });
-        setTimeout(function () { auto = false; lastY = window.scrollY; }, 700);
+        dir = 0;
+        if (best !== null) glide(best);
       }
       window.addEventListener('scroll', function () {
+        if (gliding) return;
         var y = window.scrollY;
-        if (!auto && y !== lastY) dir = y > lastY ? 1 : -1;
+        if (y !== lastY) dir = y > lastY ? 1 : -1;
         lastY = y;
-        clearTimeout(idle); idle = setTimeout(settle, 160);
+        clearTimeout(idle); idle = setTimeout(settle, 240);
       }, { passive: true });
-      window.addEventListener('touchstart', function () { down = true; }, { passive: true });
-      window.addEventListener('touchend', function () { down = false; clearTimeout(idle); idle = setTimeout(settle, 160); }, { passive: true });
+      ['wheel', 'pointerdown', 'keydown'].forEach(function (ev) {
+        window.addEventListener(ev, stopGlide, { passive: true });
+      });
+      window.addEventListener('keydown', function () { hold = Date.now() + 700; });
+      window.addEventListener('touchstart', function () { fingers = true; stopGlide(); }, { passive: true });
+      window.addEventListener('touchend', function () { fingers = false; clearTimeout(idle); idle = setTimeout(settle, 320); }, { passive: true });
       /* in-page links (#games, #dealers ...) go exactly where they point */
       document.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a[href^="#"]');
         if (a) hold = Date.now() + 1500;
       });
-      window.addEventListener('keydown', function () { hold = Date.now() + 600; });
     }
 
     /* ---------- hero text arrives on load ---------- */
@@ -242,7 +258,7 @@
 
       var heroImg = document.querySelector('#top > img');
       if (heroImg) {
-        heroImg.style.transformOrigin = 'center bottom';
+        heroImg.style.transformOrigin = 'center bottom'; heroImg.style.willChange = 'transform';
         var tick = false;
         window.addEventListener('scroll', function () {
           if (tick) return; tick = true;
