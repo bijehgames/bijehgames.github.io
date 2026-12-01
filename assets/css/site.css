@@ -5,3 +5,10 @@ html, body { overflow-x: clip; }
   header nav > a:not([style*="border-radius"]) { display: none; }
   header { row-gap: 12px !important; }
 }
+
+/* studio home: clickable games list */
+.game-row > a { transition: background .25s ease; }
+.game-row > a:hover, .game-row > a:focus-visible { background: #1F1829; }
+.game-row .game-arrow { transition: transform .25s ease; }
+.game-row > a:hover .game-arrow, .game-row > a:focus-visible .game-arrow { transform: translateX(6px); }
+.m-back:hover { text-decoration: underline !important; }

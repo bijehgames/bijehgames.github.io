@@ -2,10 +2,7 @@
    to <html>, so the pages stay complete without it. Everything calms down for visitors
    whose device asks for reduced motion. */
 
-/* ---------- section snap ---------- */
-html.m-on { scroll-snap-type: y proximity; }
-.m-on .m-snap { scroll-snap-align: start; scroll-margin-top: 48px; }
-.m-on .m-snap-top { scroll-snap-align: start; scroll-margin-top: 0; }
+/* section snap lives in motion.js (smooth glide to the nearest section edge) */
 
 /* ---------- logo: grows on load, leaves sway on hover ---------- */
 .bg-mark .mk-seed { transform-origin: 54px 62px; }
@@ -135,7 +132,6 @@ html.m-on { scroll-snap-type: y proximity; }
 .m-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  html.m-on { scroll-snap-type: none; }
   .m-on *, .m-on *::after { animation: none !important; }
   .m-on .m-reveal { opacity: 1; transform: none; transition: none; }
   .m-on .m-flip, .m-on .m-hand > .m-card, .m-on .m-tilt { transition: none; }

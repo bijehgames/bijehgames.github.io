@@ -24,12 +24,50 @@
       if (logo) { logo.classList.add('m-intro'); setTimeout(function () { logo.classList.remove('m-intro'); }, 3600); }
     }
 
-    /* ---------- snap points: page top + every section heading ---------- */
-    var head = document.querySelector('body > div > header') || document.querySelector('header');
-    if (head) head.classList.add('m-snap-top');
-    each(document.querySelectorAll('main h2, section h2'), function (h) {
-      if (!h.closest('header') && !h.closest('footer')) h.classList.add('m-snap');
+    /* ---------- section snap ----------
+       Done in script, not CSS scroll-snap: CSS snap can trap a mouse wheel between far-apart
+       sections. When scrolling stops close to a section edge (in the direction you were going),
+       the page glides the rest of the way. Stopping mid-section leaves you where you are. */
+    var secs = Array.prototype.filter.call(document.querySelectorAll('section'), function (s) {
+      return !s.parentElement.closest('section');
     });
+    var foot = document.querySelector('footer');
+    function snapPoints() {
+      var pts = [0];
+      each(secs.slice(1), function (s) { pts.push(Math.round(s.getBoundingClientRect().top + window.scrollY)); });
+      if (foot) pts.push(document.documentElement.scrollHeight - window.innerHeight);
+      return pts;
+    }
+    if (!reduce) {
+      var lastY = window.scrollY, dir = 0, idle = null, auto = false, hold = 0, down = false;
+      function settle() {
+        if (auto || down || Date.now() < hold) return;
+        var y = window.scrollY, vh = window.innerHeight, best = null;
+        snapPoints().forEach(function (p) {
+          var d = p - y;
+          var ok = dir >= 0 ? (d >= -0.2 * vh && d <= 0.3 * vh) : (d >= -0.3 * vh && d <= 0.2 * vh);
+          if (ok && Math.abs(d) > 2 && (best === null || Math.abs(d) < Math.abs(best - y))) best = p;
+        });
+        if (best === null) return;
+        auto = true;
+        window.scrollTo({ top: best, behavior: 'smooth' });
+        setTimeout(function () { auto = false; lastY = window.scrollY; }, 700);
+      }
+      window.addEventListener('scroll', function () {
+        var y = window.scrollY;
+        if (!auto && y !== lastY) dir = y > lastY ? 1 : -1;
+        lastY = y;
+        clearTimeout(idle); idle = setTimeout(settle, 160);
+      }, { passive: true });
+      window.addEventListener('touchstart', function () { down = true; }, { passive: true });
+      window.addEventListener('touchend', function () { down = false; clearTimeout(idle); idle = setTimeout(settle, 160); }, { passive: true });
+      /* in-page links (#games, #dealers ...) go exactly where they point */
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('a[href^="#"]');
+        if (a) hold = Date.now() + 1500;
+      });
+      window.addEventListener('keydown', function () { hold = Date.now() + 600; });
+    }
 
     /* ---------- hero text arrives on load ---------- */
     var heroText = isSolitaire
@@ -145,7 +183,6 @@
       each(document.querySelectorAll('#games div[style*="border-radius: 20px"]'), function (c) {
         if (c.querySelector('div[aria-hidden="true"][style*="border-radius: 50%"]')) c.classList.add('m-ring-card');
       });
-      addLift(document.querySelectorAll('#games ol > li'));
     }
 
     /* ---------- Solitaire ---------- */
