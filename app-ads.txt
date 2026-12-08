@@ -1,0 +1,3 @@
+# app-ads.txt for bijehgames.com (Bijeh Games)
+# Google AdMob
+google.com, pub-3555881425841678, DIRECT, f08c47fec0942fa0
